@@ -1,0 +1,725 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Карта гостя — Урман</title>
+  <script src="https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.3/build/qrcode.min.js"></script>
+  <style>
+    :root {
+      --bg: #f5f2ed;
+      --card: #ffffff;
+      --primary: #3b2618;
+      --accent: #8c583a;
+      --text: #1f1916;
+      --muted: #6e6259;
+      --border: #e5ddd3;
+      --ok: #2e7d32;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .container { max-width: 460px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 4px 16px rgba(59, 38, 24, 0.05);
+    }
+    .header-sub { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+    .title { font-size: 22px; font-weight: 700; margin: 0 0 6px; color: var(--primary); }
+    .greeting { font-size: 15px; color: var(--text); margin: 0; }
+
+    .stamps-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 10px;
+      margin: 16px 0 10px;
+    }
+    .stamp {
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      border: 2px dashed #cbbba8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      color: var(--muted);
+      background: #faf8f5;
+    }
+    .stamp.filled {
+      border: 2px solid var(--primary);
+      background: var(--primary);
+      color: #fff;
+      font-weight: 600;
+    }
+    .stamp.gift {
+      border: 2px solid var(--accent);
+      background: #fdf5ef;
+      color: var(--accent);
+      font-weight: 700;
+    }
+    .stamp.gift.ready {
+      background: var(--ok);
+      border-color: var(--ok);
+      color: #fff;
+    }
+    .status-line {
+      font-size: 14px;
+      line-height: 1.45;
+      color: var(--text);
+      margin-top: 8px;
+    }
+    .qr-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+    .code-badge {
+      margin-top: 10px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--primary);
+      background: #f5f2ed;
+      padding: 8px 14px;
+      border-radius: 10px;
+    }
+    .timer-text { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+    .consent-box {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .consent-box input {
+      width: 20px;
+      height: 20px;
+      margin-top: 2px;
+      accent-color: var(--primary);
+      flex-shrink: 0;
+    }
+    .consent-label { font-size: 14px; line-height: 1.4; }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 8px; line-height: 1.4; }
+    .btn {
+      width: 100%;
+      border: none;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 15px;
+      font-weight: 600;
+      cursor: pointer;
+      background: var(--primary);
+      color: #fff;
+      margin-top: 10px;
+    }
+    .btn-secondary {
+      background: #efe9e1;
+      color: var(--primary);
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .tab {
+      flex: 1;
+      padding: 9px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #fff;
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+    .hidden { display: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="card">
+      <div class="header-sub">Кофейня «Урман» • Сызрань</div>
+      <h1 class="title">Карта гостя</h1>
+      <p class="greeting" id="greeting">Добро пожаловать в «Урман»!</p>
+    </div>
+
+    <div id="tabs" class="tabs hidden">
+      <button class="tab active" id="tabGuest" onclick="switchTab('guest')">Карта гостя</button>
+      <button class="tab hidden" id="tabBarista" onclick="switchTab('barista')">Бариста</button>
+      <button class="tab hidden" id="tabOwner" onclick="switchTab('owner')">Владелец</button>
+    </div>
+
+    <!-- ЭКРАН ГОСТЯ -->
+    <div id="screenGuest">
+      <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <strong>Твои штампы</strong>
+          <span id="stampsCounter" style="font-weight:700; color:var(--primary);">0 / 9</span>
+        </div>
+
+        <div class="stamps-grid" id="stampsGrid"></div>
+
+        <div class="status-line" id="giftStatus">Загружаем данные карты...</div>
+        <div class="hint">1 штамп за визит за любой напиток • 10-й напиток в подарок • штампы действуют 30 дней</div>
+        <button class="btn btn-secondary" onclick="refreshCard()">Обновить карту</button>
+      </div>
+
+      <div class="card qr-box">
+        <strong>Покажи код бариста на кассе</strong>
+        <div class="hint" style="margin-top:4px;">Код обновляется сам, чтобы фото экрана не сработало</div>
+        <canvas id="qrCanvas" style="margin-top:12px;"></canvas>
+        <div class="code-badge" id="shortCode">------</div>
+        <div class="timer-text" id="timerText">Обновление через 45 сек.</div>
+      </div>
+
+      <div class="card">
+        <div class="consent-box">
+          <input type="checkbox" id="marketingConsent" onchange="onConsentChange()" />
+          <label for="marketingConsent" class="consent-label">
+            Можно иногда писать вам от имени кофейни о подарках и новинках?
+          </label>
+        </div>
+        <div class="hint">
+          Мы пишем только тем, кто согласился и разрешил сообщения сообществу «Урман». Вы всегда можете отключить рассылку здесь или командой «Не писать мне» в сообщениях.
+        </div>
+      </div>
+    </div>
+
+    <!-- ЭКРАН БАРИСТА -->
+    <div id="screenBarista" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <strong>Режим бариста</strong>
+        <span id="baristaBadge" style="font-size:12px; color:var(--muted);">Смена: «Урман»</span>
+      </div>
+
+      <button class="btn" onclick="openBaristaScanner()">📷 Сканировать код гостя</button>
+
+      <div id="manualCodeBox" class="hidden" style="margin-top:12px;">
+        <label for="manualCodeInput" class="hint" style="display:block; margin-bottom:6px;">
+          Ручной ввод кода (если сканер камеры недоступен):
+        </label>
+        <input
+          id="manualCodeInput"
+          type="text"
+          placeholder="Например: URMAN:123456:40123456:582910 или 582910"
+          style="width:100%; padding:10px 12px; border-radius:10px; border:1px solid var(--border); font-size:14px;"
+        />
+        <button class="btn btn-secondary" onclick="submitScannedCode(document.getElementById('manualCodeInput').value)">
+          Проверить код
+        </button>
+      </div>
+
+      <div id="scannedGuestCard" class="hidden" style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border);">
+        <div style="font-size:16px; font-weight:700;" id="scannedGuestName">Гость</div>
+        <div class="hint" id="scannedGuestStamps">Штампов: 0 / 9</div>
+
+        <div id="giftClaimBox" class="hidden" style="margin-top:12px; padding:12px; border-radius:12px; background:#edf7ed; border:1px solid #b7dfb9;">
+          <div style="font-weight:700; color:var(--ok); margin-bottom:6px;">
+            🎁 Подарок: десятая чашка (накоплено 9 штампов)
+          </div>
+          <div style="font-size:13px; margin-bottom:10px;">
+            Выдай любой напиток из меню в подарок и нажми «Выдал» — счётчик обнулится до 0.
+          </div>
+          <button class="btn" style="background:var(--ok); margin-top:0;" onclick="confirmGiftIssued()">
+            Выдал
+          </button>
+        </div>
+
+        <div id="addStampBox" style="margin-top:12px;">
+          <button class="btn" onclick="addStampToGuest()">+ Начислить 1 штамп</button>
+        </div>
+      </div>
+
+      <div id="baristaMessage" class="status-line" style="margin-top:12px;"></div>
+    </div>
+
+    <!-- ЭКРАН ВЛАДЕЛЬЦА -->
+    <div id="screenOwner" class="card hidden">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+        <strong>Экран владельца</strong>
+        <button class="tab" style="flex:0 0 auto; padding:6px 12px;" onclick="loadOwnerDashboard()">
+          Обновить
+        </button>
+      </div>
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
+        <div style="background:#faf8f5; border:1px solid var(--border); border-radius:14px; padding:12px;">
+          <div class="hint" style="margin-top:0;">Гостей с картой</div>
+          <div id="statTotalGuests" style="font-size:22px; font-weight:700; color:var(--primary); margin-top:4px;">0</div>
+        </div>
+
+        <div style="background:#faf8f5; border:1px solid var(--border); border-radius:14px; padding:12px;">
+          <div class="hint" style="margin-top:0;">Вернулись после «Скучаем»</div>
+          <div id="statReturnedMissYou" style="font-size:22px; font-weight:700; color:var(--ok); margin-top:4px;">0</div>
+        </div>
+
+        <div style="background:#faf8f5; border:1px solid var(--border); border-radius:14px; padding:12px;">
+          <div class="hint" style="margin-top:0;">Штампов за неделю</div>
+          <div id="statStampsWeek" style="font-size:22px; font-weight:700; color:var(--primary); margin-top:4px;">0</div>
+        </div>
+
+        <div style="background:#faf8f5; border:1px solid var(--border); border-radius:14px; padding:12px;">
+          <div class="hint" style="margin-top:0;">Подарков за неделю</div>
+          <div id="statGiftsWeek" style="font-size:22px; font-weight:700; color:var(--accent); margin-top:4px;">0</div>
+        </div>
+      </div>
+
+      <div style="margin-top:14px; padding-top:14px; border-top:1px solid var(--border);">
+        <strong>Постоянные гости (имя и число визитов)</strong>
+        <div id="regularGuestsList" style="margin-top:10px; font-size:14px;">
+          <div class="hint">Данные появятся после подключения сервера.</div>
+        </div>
+      </div>
+
+      <div style="margin-top:16px; padding-top:14px; border-top:1px solid var(--border);">
+        <strong>Написать постоянным</strong>
+        <div class="hint" style="margin-top:4px; margin-bottom:8px;">
+          Сообщение уйдёт от имени сообщества «Урман» только тем, кто дал согласие на рассылку и не отписался.
+        </div>
+        <textarea
+          id="newsBroadcastText"
+          rows="3"
+          placeholder="Например: В «Урмане» запустили пряный тыквенный латте — заходите попробовать на этой неделе!"
+          style="width:100%; padding:10px 12px; border-radius:12px; border:1px solid var(--border); font-size:14px; resize:vertical;"
+        ></textarea>
+        <button class="btn" onclick="sendNewsToRegulars()">Написать постоянным</button>
+        <div id="ownerBroadcastStatus" class="status-line" style="margin-top:8px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://YOUR_BACKEND_URL";
+    const OWNER_VK_IDS = [0]; // сюда позже впишем твой числовой vk_user_id
+    const BARISTA_VK_IDS = [0]; // сюда позже впишем vk_user_id бариста
+
+    const REFRESH_SECONDS = 45;
+    let secondsLeft = REFRESH_SECONDS;
+    let vkUser = { id: 0, first_name: "Гость", last_name: "" };
+    let guestState = { stamps: 0, consent: false, lastVisit: null };
+    let currentToken = "";
+    let activeScannedGuest = null;
+    let activeScannedRawCode = "";
+
+    async function initApp() {
+      try {
+        await vkBridge.send("VKWebAppInit");
+        const user = await vkBridge.send("VKWebAppGetUserInfo");
+        if (user && user.id) {
+          vkUser = user;
+        }
+      } catch (e) {
+        // Работа в браузере вне VK
+      }
+
+      const fullName = [vkUser.first_name, vkUser.last_name].filter(Boolean).join(" ");
+      document.getElementById("greeting").textContent = `Привет, ${fullName}! Рады видеть в «Урмане».`;
+
+      setupStaffTabs();
+      await refreshCard();
+      startCodeLoop();
+    }
+
+    function setupStaffTabs() {
+      const uid = Number(vkUser.id);
+      const isOwner = OWNER_VK_IDS.includes(uid);
+      const isBarista = BARISTA_VK_IDS.includes(uid) || isOwner;
+
+      if (isOwner || isBarista) {
+        document.getElementById("tabs").classList.remove("hidden");
+      }
+      if (isBarista) {
+        document.getElementById("tabBarista").classList.remove("hidden");
+      }
+      if (isOwner) {
+        document.getElementById("tabOwner").classList.remove("hidden");
+        loadOwnerDashboard();
+      }
+    }
+
+    async function refreshCard() {
+      try {
+        if (!API_URL.includes("YOUR_BACKEND_URL")) {
+          const res = await fetch(`${API_URL}/api/guest/state`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              vk_user_id: vkUser.id,
+              name: [vkUser.first_name, vkUser.last_name].filter(Boolean).join(" ")
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            guestState.stamps = data.stamps ?? 0;
+            guestState.consent = Boolean(data.consent);
+            guestState.lastVisit = data.lastVisit ?? null;
+          }
+        }
+      } catch (err) {
+        console.log("Черновой режим:", err);
+      }
+
+      document.getElementById("marketingConsent").checked = guestState.consent;
+      renderStamps(guestState.stamps);
+      await generateDynamicCode();
+    }
+
+    function renderStamps(stamps) {
+      const safeStamps = Math.max(0, Math.min(9, Number(stamps) || 0));
+      const grid = document.getElementById("stampsGrid");
+      grid.innerHTML = "";
+
+      for (let i = 1; i <= 9; i++) {
+        const el = document.createElement("div");
+        el.className = "stamp" + (i <= safeStamps ? " filled" : "");
+        el.innerHTML = `<span>${i <= safeStamps ? "✓" : i}</span><span>шт.</span>`;
+        grid.appendChild(el);
+      }
+
+      const giftEl = document.createElement("div");
+      const isGiftReady = safeStamps >= 9;
+      giftEl.className = "stamp gift" + (isGiftReady ? " ready" : "");
+      giftEl.innerHTML = `<span>🎁</span><span>10-й</span>`;
+      grid.appendChild(giftEl);
+
+      document.getElementById("stampsCounter").textContent = `${safeStamps} / 9`;
+
+      const statusEl = document.getElementById("giftStatus");
+      if (isGiftReady) {
+        statusEl.innerHTML = `<strong>Ура! Накоплено 9 штампов — 10-й любой напиток в подарок!</strong> Покажи код бариста.`;
+      } else {
+        const left = 9 - safeStamps;
+        statusEl.innerHTML = `До подарка осталось штампов: <strong>${left}</strong> (после них — 10-й напиток бесплатно).`;
+      }
+    }
+
+    async function generateDynamicCode() {
+      const slot = Math.floor(Date.now() / (REFRESH_SECONDS * 1000));
+      const shortNum = String((Math.abs(Number(vkUser.id) * 7919 + slot * 104729) % 900000) + 100000);
+      currentToken = `URMAN:${vkUser.id}:slot:{shortNum}`;
+
+      document.getElementById("shortCode").textContent = shortNum;
+      const canvas = document.getElementById("qrCanvas");
+      await QRCode.toCanvas(canvas, currentToken, { width: 170, margin: 1 });
+      secondsLeft = REFRESH_SECONDS;
+      updateTimerLabel();
+    }
+
+    function updateTimerLabel() {
+      document.getElementById("timerText").textContent = `Обновление через ${secondsLeft} сек.`;
+    }
+
+    function startCodeLoop() {
+      setInterval(async () => {
+        secondsLeft -= 1;
+        if (secondsLeft <= 0) {
+          await generateDynamicCode();
+        } else {
+          updateTimerLabel();
+        }
+      }, 1000);
+    }
+
+    async function onConsentChange() {
+      const checked = document.getElementById("marketingConsent").checked;
+      guestState.consent = checked;
+
+      try {
+        if (!API_URL.includes("YOUR_BACKEND_URL")) {
+          await fetch(`${API_URL}/api/guest/consent`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              vk_user_id: vkUser.id,
+              consent: checked
+            })
+          });
+        }
+      } catch (e) {
+        console.log("Не удалось сохранить согласие:", e);
+      }
+    }
+
+    function switchTab(tab) {
+      document.getElementById("screenGuest").classList.toggle("hidden", tab !== "guest");
+      document.getElementById("screenBarista").classList.toggle("hidden", tab !== "barista");
+      document.getElementById("screenOwner").classList.toggle("hidden", tab !== "owner");
+
+      document.getElementById("tabGuest").classList.toggle("active", tab === "guest");
+      document.getElementById("tabBarista").classList.toggle("active", tab === "barista");
+      document.getElementById("tabOwner").classList.toggle("active", tab === "owner");
+    }
+
+    async function openBaristaScanner() {
+      const msgEl = document.getElementById("baristaMessage");
+      msgEl.textContent = "";
+      document.getElementById("manualCodeBox").classList.remove("hidden");
+
+      try {
+        const result = await vkBridge.send("VKWebAppOpenCodeReader");
+        if (result && result.code_data) {
+          await submitScannedCode(result.code_data);
+        }
+      } catch (e) {
+        msgEl.innerHTML = `<span style="color:var(--muted);">Камера/сканер ВК недоступен — введите код вручную ниже.</span>`;
+      }
+    }
+
+    async function submitScannedCode(rawCode) {
+      const code = String(rawCode || "").trim();
+      const msgEl = document.getElementById("baristaMessage");
+      if (!code) {
+        msgEl.innerHTML = `<span style="color:#b71c1c;">Введите или отсканируйте код гостя.</span>`;
+        return;
+      }
+
+      activeScannedRawCode = code;
+      const parts = code.split(":");
+      const parsedGuestId = parts.length >= 2 ? Number(parts[1]) : 0;
+
+      try {
+        if (!API_URL.includes("YOUR_BACKEND_URL")) {
+          const res = await fetch(`${API_URL}/api/barista/lookup`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              barista_vk_id: vkUser.id,
+              code: code
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            msgEl.innerHTML = `<span style="color:#b71c1c;">${data.error || "Код недействителен или просрочен"}</span>`;
+            return;
+          }
+          renderScannedGuest(data.guest);
+          return;
+        }
+      } catch (err) {
+        console.log("Черновой режим без сервера:", err);
+      }
+
+      renderScannedGuest({
+        vk_user_id: parsedGuestId || 10001,
+        name: `Гость #${parsedGuestId || 10001}`,
+        stamps: guestState.stamps || 0
+      });
+    }
+
+    function renderScannedGuest(guest) {
+      activeScannedGuest = guest;
+      const stamps = Number(guest.stamps) || 0;
+
+      document.getElementById("scannedGuestCard").classList.remove("hidden");
+      document.getElementById("scannedGuestName").textContent = guest.name || `Гость (${guest.vk_user_id})`;
+      document.getElementById("scannedGuestStamps").textContent = `Накоплено штампов: ${stamps} из 9`;
+
+      const giftReady = stamps >= 9;
+      document.getElementById("giftClaimBox").classList.toggle("hidden", !giftReady);
+      document.getElementById("addStampBox").classList.toggle("hidden", giftReady);
+    }
+
+    async function addStampToGuest() {
+      if (!activeScannedGuest) return;
+      const msgEl = document.getElementById("baristaMessage");
+
+      try {
+        if (!API_URL.includes("YOUR_BACKEND_URL")) {
+          const res = await fetch(`${API_URL}/api/barista/add-stamp`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              barista_vk_id: vkUser.id,
+              guest_vk_id: activeScannedGuest.vk_user_id,
+              code: activeScannedRawCode,
+              timestamp: new Date().toISOString()
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            msgEl.innerHTML = `<span style="color:#b71c1c;">${data.error || "Не удалось начислить штамп"}</span>`;
+            return;
+          }
+          renderScannedGuest(data.guest);
+          msgEl.innerHTML = `<span style="color:var(--ok); font-weight:600;">✓ Штамп добавлен! (бариста ID: ${vkUser.id})</span>`;
+          return;
+        }
+      } catch (err) {
+        console.log("Черновой режим:", err);
+      }
+
+      const lastKey = `lastStamp_${activeScannedGuest.vk_user_id}`;
+      const lastTime = Number(localStorage.getItem(lastKey) || 0);
+      const tenMinutesMs = 10 * 60 * 1000;
+      if (Date.now() - lastTime < tenMinutesMs) {
+        msgEl.innerHTML = `<span style="color:#b71c1c;">Нельзя начислить штамп чаще одного раза в 10 минут.</span>`;
+        return;
+      }
+
+      localStorage.setItem(lastKey, String(Date.now()));
+      activeScannedGuest.stamps = Math.min(9, (Number(activeScannedGuest.stamps) || 0) + 1);
+      if (Number(activeScannedGuest.vk_user_id) === Number(vkUser.id)) {
+        guestState.stamps = activeScannedGuest.stamps;
+        renderStamps(guestState.stamps);
+      }
+      renderScannedGuest(activeScannedGuest);
+      msgEl.innerHTML = `<span style="color:var(--ok); font-weight:600;">✓ Штамп добавлен (тестовый режим).</span>`;
+    }
+
+    async function confirmGiftIssued() {
+      if (!activeScannedGuest) return;
+      const msgEl = document.getElementById("baristaMessage");
+
+      try {
+        if (!API_URL.includes("YOUR_BACKEND_URL")) {
+          const res = await fetch(`${API_URL}/api/barista/claim-gift`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              barista_vk_id: vkUser.id,
+              guest_vk_id: activeScannedGuest.vk_user_id,
+              timestamp: new Date().toISOString()
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            msgEl.innerHTML = `<span style="color:#b71c1c;">${data.error || "Ошибка при выдаче подарка"}</span>`;
+            return;
+          }
+          renderScannedGuest(data.guest);
+          msgEl.innerHTML = `<span style="color:var(--ok); font-weight:600;">🎁 Подарок отмечен как выданный, счётчик обнулён!</span>`;
+          return;
+        }
+      } catch (err) {
+        console.log("Черновой режим:", err);
+      }
+
+      activeScannedGuest.stamps = 0;
+      if (Number(activeScannedGuest.vk_user_id) === Number(vkUser.id)) {
+        guestState.stamps = 0;
+        renderStamps(0);
+      }
+      renderScannedGuest(activeScannedGuest);
+      msgEl.innerHTML = `<span style="color:var(--ok); font-weight:600;">🎁 Подарок «десятая чашка» выдан, счётчик обнулён (тест).</span>`;
+    }
+
+    async function loadOwnerDashboard() {
+      if (!OWNER_VK_IDS.includes(Number(vkUser.id))) return;
+
+      try {
+        if (!API_URL.includes("YOUR_BACKEND_URL")) {
+          const res = await fetch(`${API_URL}/api/owner/dashboard`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ owner_vk_id: vkUser.id })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            renderOwnerDashboard(data);
+            return;
+          }
+        }
+      } catch (e) {
+        console.log("Черновой режим экрана владельца:", e);
+      }
+
+      renderOwnerDashboard({
+        totalGuests: 0,
+        stampsWeek: 0,
+        giftsWeek: 0,
+        returnedAfterMissYou: 0,
+        regularGuests: []
+      });
+    }
+
+    function renderOwnerDashboard(data) {
+      document.getElementById("statTotalGuests").textContent = Number(data.totalGuests) || 0;
+      document.getElementById("statStampsWeek").textContent = Number(data.stampsWeek) || 0;
+      document.getElementById("statGiftsWeek").textContent = Number(data.giftsWeek) || 0;
+      document.getElementById("statReturnedMissYou").textContent = Number(data.returnedAfterMissYou) || 0;
+
+      const listEl = document.getElementById("regularGuestsList");
+      const regulars = Array.isArray(data.regularGuests) ? data.regularGuests : [];
+
+      if (regulars.length === 0) {
+        listEl.innerHTML = `<div class="hint">Пока нет накопленной статистики по визитам.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = regulars
+        .map(
+          (g, idx) => `
+          <div style="display:flex; justify-content:space-between; padding:8px 0; border-bottom:1px solid #f0ebe4;">
+            <span>${idx + 1}. <strong>${escapeHtml(g.name || `Гость ${g.vk_user_id}`)}</strong></span>
+            <span style="color:var(--muted);">визитов: <strong>${Number(g.visits) || 0}</strong></span>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    async function sendNewsToRegulars() {
+      if (!OWNER_VK_IDS.includes(Number(vkUser.id))) return;
+
+      const textInput = document.getElementById("newsBroadcastText");
+      const statusEl = document.getElementById("ownerBroadcastStatus");
+      const messageText = String(textInput.value || "").trim();
+
+      if (!messageText) {
+        statusEl.innerHTML = `<span style="color:#b71c1c;">Напиши короткий текст о новинке перед отправкой.</span>`;
+        return;
+      }
+
+      try {
+        if (!API_URL.includes("YOUR_BACKEND_URL")) {
+          const res = await fetch(`${API_URL}/api/owner/broadcast-regulars`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              owner_vk_id: vkUser.id,
+              message: messageText
+            })
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            statusEl.innerHTML = `<span style="color:#b71c1c;">${data.error || "Ошибка при отправке"}</span>`;
+            return;
+          }
+          textInput.value = "";
+          statusEl.innerHTML = `<span style="color:var(--ok); font-weight:600;">✓ Отправлено согласившимся постоянным гостям: ${data.sentCount ?? 0}</span>`;
+          return;
+        }
+      } catch (e) {
+        console.log("Черновой режим рассылки:", e);
+      }
+
+      statusEl.innerHTML = `<span style="color:var(--muted);">Черновой режим: сервер ещё не подключён. После запуска сообщение уйдёт только гостям с согласием.</span>`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replaceAll("&", "&")
+        .replaceAll("<", "<")
+        .replaceAll(">", ">")
+        .replaceAll('"', """);
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
