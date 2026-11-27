@@ -294,7 +294,7 @@
         <textarea
           id="newsBroadcastText"
           rows="3"
-          placeholder="Например: В «Урмане» запустили пряный тыквенный латте — заходите попробовать на этой неделе!"
+          placeholder="Например: В «Урмане» запустили новую сезонную позицию — заходите попробовать!"
           style="width:100%; padding:10px 12px; border-radius:12px; border:1px solid var(--border); font-size:14px; resize:vertical;"
         ></textarea>
         <button class="btn" onclick="sendNewsToRegulars()">Написать постоянным</button>
@@ -305,8 +305,8 @@
 
   <script>
     const API_URL = "https://YOUR_BACKEND_URL";
-    const OWNER_VK_IDS = [0]; // сюда позже впишем твой числовой vk_user_id
-    const BARISTA_VK_IDS = [0]; // сюда позже впишем vk_user_id бариста
+    const OWNER_VK_IDS = [needle_cactus]; [madinafrau]
+    const BARISTA_VK_IDS = [madinafrau]; [needle_cactus]; [idayarova]
 
     const REFRESH_SECONDS = 45;
     let secondsLeft = REFRESH_SECONDS;
@@ -324,7 +324,7 @@
           vkUser = user;
         }
       } catch (e) {
-        // Работа в браузере вне VK
+        // Предпросмотр вне ВК
       }
 
       const fullName = [vkUser.first_name, vkUser.last_name].filter(Boolean).join(" ");
@@ -348,7 +348,6 @@
       }
       if (isOwner) {
         document.getElementById("tabOwner").classList.remove("hidden");
-        loadOwnerDashboard();
       }
     }
 
@@ -371,7 +370,7 @@
           }
         }
       } catch (err) {
-        console.log("Черновой режим:", err);
+        console.log("Офлайн/черновой режим:", err);
       }
 
       document.getElementById("marketingConsent").checked = guestState.consent;
@@ -453,16 +452,6 @@
       } catch (e) {
         console.log("Не удалось сохранить согласие:", e);
       }
-    }
-
-    function switchTab(tab) {
-      document.getElementById("screenGuest").classList.toggle("hidden", tab !== "guest");
-      document.getElementById("screenBarista").classList.toggle("hidden", tab !== "barista");
-      document.getElementById("screenOwner").classList.toggle("hidden", tab !== "owner");
-
-      document.getElementById("tabGuest").classList.toggle("active", tab === "guest");
-      document.getElementById("tabBarista").classList.toggle("active", tab === "barista");
-      document.getElementById("tabOwner").classList.toggle("active", tab === "owner");
     }
 
     async function openBaristaScanner() {
@@ -708,7 +697,7 @@
         console.log("Черновой режим рассылки:", e);
       }
 
-      statusEl.innerHTML = `<span style="color:var(--muted);">Черновой режим: сервер ещё не подключён. После запуска сообщение уйдёт только гостям с согласием.</span>`;
+      statusEl.innerHTML = `<span style="color:var(--muted);">Черновой режим: сервер ещё не подключён. После запуска серверной части сообщение уйдёт только гостям с согласием.</span>`;
     }
 
     function escapeHtml(str) {
@@ -717,6 +706,20 @@
         .replaceAll("<", "<")
         .replaceAll(">", ">")
         .replaceAll('"', """);
+    }
+
+    function switchTab(tab) {
+      document.getElementById("screenGuest").classList.toggle("hidden", tab !== "guest");
+      document.getElementById("screenBarista").classList.toggle("hidden", tab !== "barista");
+      document.getElementById("screenOwner").classList.toggle("hidden", tab !== "owner");
+
+      document.getElementById("tabGuest").classList.toggle("active", tab === "guest");
+      document.getElementById("tabBarista").classList.toggle("active", tab === "barista");
+      document.getElementById("tabOwner").classList.toggle("active", tab === "owner");
+
+      if (tab === "owner") {
+        loadOwnerDashboard();
+      }
     }
 
     initApp();
